@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mars Trash Recycling — Beginner Project</title>
+  <style>
+    /* -------------------------
+       Basic reset + layout
+    ------------------------- */
+    :root{
+      --mars-red: #ff4b2b;
+      --panel: rgba(10,10,10,0.72);
+      --glass: rgba(255,255,255,0.06);
+      --accent: #ff8a50;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color: #f4f4f4;
+      background: #000;
+      overflow-x: hidden;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* -------------------------
+       Star canvas fills screen
+    ------------------------- */
+    canvas#starfield{
+      position:fixed;
+      left:0;top:0;
+      width:100%;
+      height:100%;
+      z-index:0;
+      display:block;
+    }
+
+    /* -------------------------
+       Main container (content)
+    ------------------------- */
+    .wrap{
+      position:relative;
+      z-index:5; /* above stars */
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      gap:18px;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:18px 28px;
+      background: linear-gradient(90deg, rgba(139,0,0,0.85), rgba(200,40,20,0.6));
+      box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    }
+    header h1{
+      font-size:20px;
+      letter-spacing:0.6px;
+    }
+    nav a{
+      color:white;
+      margin-left:14px;
+      text-decoration:none;
+      font-weight:600;
+      opacity:0.95;
+    }
+    nav a:hover{opacity:1;text-decoration:underline}
+
+    /* -------------------------
+       Center card content
+    ------------------------- */
+    main.container{
+      display:flex;
+      gap:24px;
+      align-items:center;
+      justify-content:center;
+      padding:36px 20px;
+      flex:1;
+    }
+
+    .card{
+      width:min(1100px,95%);
+      background: linear-gradient(180deg, rgba(20,20,20,0.65), rgba(10,10,10,0.6));
+      border-radius:14px;
+      padding:22px;
+      display:flex;
+      gap:20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      backdrop-filter: blur(6px);
+      align-items:center;
+    }
+
+    /* left content */
+    .content{
+      flex:1;
+      color:#f6f6f6;
+    }
+    .content h2{
+      color:var(--accent);
+      margin-bottom:6px;
+      font-size:20px;
+    }
+    .content p{
+      margin-bottom:12px;
+      line-height:1.5;
+      color:#dcdcdc;
+    }
+    .bullets{margin-top:8px;margin-bottom:14px}
+    .bullets li{margin:8px 0; list-style: none; padding-left:22px; position:relative;}
+    .bullets li:before{
+      content:"•";
+      position:absolute;
+      left:0;
+      color:var(--mars-red);
+      font-weight:700;
+    }
+
+    /* right visual: rotating mars */
+    .visual{
+      width:320px;
+      min-width:260px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .mars-wrap{
+      width:260px;
+      height:260px;
+      border-radius:50%;
+      background: radial-gradient(circle at 30% 25%, rgba(255,120,80,0.14), transparent 20%),
+                  linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.18));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      box-shadow: inset 0 -12px 30px rgba(0,0,0,0.35), 0 12px 30px rgba(0,0,0,0.6);
+      transform-style:preserve-3d;
+      animation: float 6s ease-in-out infinite;
+    }
+    .mars{
+      width:230px;
+      height:230px;
+      border-radius:50%;
+      background-image: url('https://mars.nasa.gov/system/news_items/main_images/9712_PIA25681-web.jpg');
+      background-size:cover;
+      background-position:center;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.6), inset 0 10px 24px rgba(255,255,255,0.02);
+      transform: rotateY(0deg);
+      animation: spin 22s linear infinite;
+    }
+    @keyframes spin{
+      from{ transform: rotateY(0deg) rotateZ(0deg); }
+      to{ transform: rotateY(360deg) rotateZ(2deg); }
+    }
+    @keyframes float{
+      0%{ transform: translateY(0); }
+      50%{ transform: translateY(-8px); }
+      100%{ transform: translateY(0); }
+    }
+
+    /* -------------------------
+       Footer
+    ------------------------- */
+    footer{
+      text-align:center;
+      padding:14px;
+      color:#cfcfcf;
+      opacity:0.9;
+    }
+
+    /* -------------------------
+       Chat toggle + modal (collapsible)
+    ------------------------- */
+    #chatToggle{
+      position:fixed;
+      right:20px;
+      bottom:20px;
+      z-index:20;
+      background: linear-gradient(180deg,var(--mars-red),#c43a1f);
+      border:none;
+      color:white;
+      padding:12px 14px;
+      border-radius:999px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+      cursor:pointer;
+      display:flex;
+      gap:8px;
+      align-items:center;
+      font-weight:700;
+    }
+    #chatToggle small{opacity:0.9;font-weight:600}
+
+    /* modal */
+    #chatModal{
+      position:fixed;
+      right:20px;
+      bottom:80px;
+      width:340px;
+      max-width:92%;
+      height:440px;
+      background: var(--panel);
+      border-radius:12px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+      z-index:20;
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+      transform-origin: bottom right;
+      transition: transform .18s ease, opacity .18s ease;
+    }
+    #chatModal.hidden{ transform: scale(.88) translateY(10px); opacity:0; pointer-events:none }
+    #chatModal header{ padding:10px 14px; background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); display:flex; justify-content:space-between; align-items:center; }
+    #chatModal header strong{ color:#fff }
+    #chatModal .close{ background:transparent; border:none; color:#f0f0f0; cursor:pointer; font-size:18px }
+
+    #chatWindow{
+      flex:1;
+      padding:10px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.08));
+      overflow:auto;
+    }
+    .msg{ margin:8px 0; line-height:1.35; padding:8px 10px; border-radius:8px; max-width:86%;}
+    .msg.you{ background: linear-gradient(180deg, #111, #0f0f0f); margin-left:auto; color:#fff; text-align:right;}
+    .msg.bot{ background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02)); color:#eee; text-align:left; }
+
+    #chatInput{
+      display:flex;
+      gap:8px;
+      padding:10px;
+      border-top: 1px solid rgba(255,255,255,0.03);
+      background: linear-gradient(180deg, rgba(0,0,0,0.06), rgba(0,0,0,0.02));
+    }
+    #chatInput input{
+      flex:1;
+      padding:10px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.04);
+      background:rgba(255,255,255,0.02);
+      color:#fff;
+    }
+    #chatInput button{
+      background:var(--accent);
+      border:none;
+      color: #111;
+      padding:8px 12px;
+      border-radius:8px;
+      font-weight:700;
+      cursor:pointer;
+    }
+
+    /* -------------------------
+       Responsive
+    ------------------------- */
+    @media (max-width:880px){
+      .card{flex-direction:column; align-items:center}
+      .visual{width:100%}
+      .mars-wrap{width:200px;height:200px}
+    }
+  </style>
+</head>
+<body>
+  <!-- STAR CANVAS -->
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <div class="wrap">
+    <header>
+      <h1>🌌 Mars Trash Recycling — Beginner Project</h1>
+      <nav>
+        <a href="#home">Home</a>
+        <a href="#why">Why Recycle?</a>
+        <a href="#notes">Notes</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="card" id="home">
+        <div class="content">
+          <h2>Welcome to the project</h2>
+          <p>
+            This simple, single-file project is an educational website to explain the idea of recycling human-made
+            debris on Mars: old landers, parachutes and rover parts. It uses only HTML/CSS/JS so a beginner can
+            understand and extend it.
+          </p>
+
+          <h2 id="why">Why recycle on Mars?</h2>
+          <ul class="bullets">
+            <li>Sending materials from Earth is extremely costly (fuel + weight).</li>
+            <li>Reusing metal/plastic/fabric saves money and reduces mission risk.</li>
+            <li>Cleaning debris helps protect scientific studies and future landings.</li>
+          </ul>
+
+          <h2 id="notes">How this project is made</h2>
+          <p>
+            - Animated star background uses a canvas (small JS drawing).<br>
+            - Visual Mars sphere rotates to add a 3D feel.<br>
+            - Chatbot is kept as a modal (click the <strong>Chat</strong> button). You may remove it by hiding
+            the button or deleting the chat modal block (see inline comment in JS/CSS).
+          </p>
+        </div>
+
+        <aside class="visual" aria-hidden="true">
+          <div class="mars-wrap" title="Mars visual">
+            <div class="mars" role="img" aria-label="Image of Mars"></div>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <footer>
+      Made by [Your Name] — Starter project (single-file) • Teacher-ready
+    </footer>
+  </div>
+
+  <!-- CHAT: small toggle button + modal (keeps main page clean) -->
+  <!-- To remove chatbot completely: set #chatToggle { display:none } and #chatModal { display:none } -->
+  <button id="chatToggle" aria-haspopup="dialog" aria-controls="chatModal">
+    💬 <small>Chat</small>
+  </button>
+
+  <div id="chatModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+    <header>
+      <strong id="chatTitle">MarsBot</strong>
+      <button class="close" title="Close chat" id="chatClose">✕</button>
+    </header>
+
+    <div id="chatWindow" aria-live="polite"></div>
+
+    <div id="chatInput">
+      <input id="chatText" placeholder="Say something (e.g., 'What is Mars trash?')" />
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================
+       Starfield (canvas)
+       ========================= */
+    (function(){
+      const canvas = document.getElementById('starfield');
+      const ctx = canvas.getContext('2d');
+      const DPR = Math.max(1, window.devicePixelRatio || 1);
+      let stars = [];
+      const STAR_COUNT = 160;
+
+      function resize(){
+        canvas.width = Math.round(window.innerWidth * DPR);
+        canvas.height = Math.round(window.innerHeight * DPR);
+        canvas.style.width = window.innerWidth + 'px';
+        canvas.style.height = window.innerHeight + 'px';
+        ctx.setTransform(DPR,0,0,DPR,0,0);
+      }
+
+      function initStars(){
+        stars = [];
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        for(let i=0;i<STAR_COUNT;i++){
+          stars.push({
+            x: Math.random()*w,
+            y: Math.random()*h,
+            r: Math.random()*1.4 + 0.2,
+            alpha: Math.random()*0.9 + 0.1,
+            twinkle: Math.random()*0.02 + 0.01,
+            dir: (Math.random()>0.5?1:-1)
+          });
+        }
+      }
+
+      function draw(){
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        ctx.clearRect(0,0,w,h);
+
+        // soft nebula overlay (very subtle)
+        const g = ctx.createLinearGradient(0,0,0,h);
+        g.addColorStop(0, 'rgba(18,12,26,0.0)');
+        g.addColorStop(1, 'rgba(6,2,10,0.22)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0,0,w,h);
+
+        for(let s of stars){
+          ctx.beginPath();
+          ctx.globalAlpha = s.alpha;
+          ctx.fillStyle = '#ffffff';
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+          ctx.fill();
+        }
+
+        // faint horizon glow
+        const glow = ctx.createRadialGradient(w*0.2,h*0.8,20, w*0.4,h*0.9, Math.max(w,h));
+        glow.addColorStop(0, 'rgba(255,80,30,0.02)');
+        glow.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0,0,w,h);
+      }
+
+      function update(){
+        for(let s of stars){
+          s.alpha += s.twinkle * s.dir;
+          if(s.alpha <= 0.05){ s.dir = 1; s.alpha = 0.06; }
+          if(s.alpha >= 0.95){ s.dir = -1; s.alpha = 0.94; }
+          // subtle slow drift
+          s.x += 0.02 * (Math.random()>0.5?1:-1);
+          s.y += 0.01 * (Math.random()>0.5?1:-1);
+          if(s.x < 0) s.x = window.innerWidth;
+          if(s.x > window.innerWidth) s.x = 0;
+          if(s.y < 0) s.y = window.innerHeight;
+          if(s.y > window.innerHeight) s.y = 0;
+        }
+      }
+
+      function loop(){
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', () => {
+        resize();
+        initStars();
+      });
+
+      resize();
+      initStars();
+      loop();
+    })();
+
+    /* =========================
+       Chat modal and simple bot
+       ========================= */
+    (function(){
+      const toggle = document.getElementById('chatToggle');
+      const modal = document.getElementById('chatModal');
+      const closeBtn = document.getElementById('chatClose');
+      const sendBtn = document.getElementById('sendBtn');
+      const input = document.getElementById('chatText');
+      const windowEl = document.getElementById('chatWindow');
+
+      function openModal(){
+        modal.classList.remove('hidden');
+        input.focus();
+        // welcome message
+        appendBot("Hi — I'm MarsBot. Ask about Mars trash and recycling. Try: 'What is Mars trash?'");
+      }
+      function closeModal(){ modal.classList.add('hidden'); }
+
+      function appendYou(text){
+        const p = document.createElement('div');
+        p.className = 'msg you'; p.textContent = text;
+        windowEl.appendChild(p); windowEl.scrollTop = windowEl.scrollHeight;
+      }
+      function appendBot(text){
+        const p = document.createElement('div');
+        p.className = 'msg bot'; p.textContent = text;
+        windowEl.appendChild(p); windowEl.scrollTop = windowEl.scrollHeight;
+      }
+
+      function getResponse(q){
+        q = q.toLowerCase().trim();
+        if(!q) return "Please type a question.";
+        if(q.includes('what is mars trash') || q.includes('what is mars debris') || q.includes('mars trash')){
+          return "Mars trash means human-made objects on Mars: old landers, rovers, parachutes, and broken parts left behind.";
+        }
+        if(q.includes('why recycle') || q.includes('why should')){
+          return "Recycling matters because sending replacement material from Earth costs a huge amount of fuel and money. Reuse saves resources and keeps landing zones safe.";
+        }
+        if(q.includes('how recycle') || q.includes('how to recycle') || q.includes('methods')){
+          return "Simple methods: reuse fabrics (parachutes) for shelters, melt metals for tools, grind plastics to make 3D-print filament, or repurpose panels as shielding.";
+        }
+        if(q.includes('remove chat') || q.includes('remove chatbot')){
+          return "If you want the chatbot removed from the file, delete the #chatToggle button and the #chatModal block (or set #chatToggle {display:none}).";
+        }
+        if(q.includes('hello') || q.includes('hi')){
+          return "Hello! Ask me about recycling on Mars.";
+        }
+        // fallback
+        return "Good question — I don't have a perfect answer yet. Try asking 'What is Mars trash?' or 'How recycle on Mars?'.";
+      }
+
+      // events
+      toggle.addEventListener('click', () => {
+        if(modal.classList.contains('hidden')) openModal();
+        else closeModal();
+      });
+      closeBtn.addEventListener('click', closeModal);
+      sendBtn.addEventListener('click', () => {
+        const txt = input.value;
+        if(!txt) return;
+        appendYou(txt);
+        setTimeout(()=> appendBot(getResponse(txt)), 450); // small delay
+        input.value = '';
+      });
+      input.addEventListener('keydown', (e)=> {
+        if(e.key === 'Enter') sendBtn.click();
+      });
+
+      // keyboard quick open (optional): press 'm'
+      window.addEventListener('keydown', (e)=>{
+        if(e.key === 'm' && !modal.classList.contains('hidden')) { closeModal(); }
+        else if(e.key === 'm') { openModal(); }
+      });
+    })();
+  </script>
+
+
+
+<script src="https://www.gstatic.com/dialogflow-console/fast/messenger/bootstrap.js?v=1"></script>
+<df-messenger
+  intent="WELCOME"
+  chat-title="Mars-manifest"
+  agent-id="efbee0dd-4984-47ee-aa67-635500fa52de"
+  language-code="en"
+></df-messenger>
+
+
+</body>
+</html>
